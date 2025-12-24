@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026학년도 학교 시간표</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .modal-overlay {
+            background-color: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(4px);
+        }
+
+        .open {
+            opacity: 1;
+            visibility: visible;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen">
+    <!-- School Entry Modal (Initial Screen) -->
+    <div id="school-entry-modal"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900 transition-all duration-500">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 text-center">
+            <div class="mb-6 inline-flex p-4 bg-indigo-50 rounded-full text-indigo-600">
+                <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4">
+                    </path>
+                </svg>
+            </div>
+            <h2 class="text-3xl font-extrabold text-slate-900 mb-3">학교를 개설하세요</h2>
+            <p class="text-slate-500 mb-8">학교 이름을 입력하면 전용 시간표 공간이 생성됩니다.<br>동료 선생님들과 링크로 공유하세요.</p>
+
+            <form id="school-form" onsubmit="event.preventDefault();">
+                <input type="text" id="school-name-input" placeholder="학교 이름 입력 (예: 서울초)" required
+                    class="w-full text-lg p-4 bg-slate-50 border-2 border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-0 outline-none text-center font-bold text-slate-800 mb-4 transition-colors placeholder:font-normal">
+
+                <button type="submit"
+                    class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-lg font-bold shadow-lg shadow-indigo-200 transition-all transform active:scale-95 flex items-center justify-center gap-2">
+                    시작하기
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div id="app" class="max-w-7xl mx-auto p-6 md:p-10 hidden opacity-0 transition-opacity duration-500">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-10 gap-4">
+            <div class="text-center md:text-left">
+                <h1 id="header-school-name"
+                    class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-sky-500 mb-2">
+                    2026학년도 시간표
+                </h1>
+                <p class="text-slate-500 text-lg">초등학교 전교 시간표 작성 시스템</p>
+            </div>
+            <button id="btn-share-link"
+                class="flex items-center gap-2 px-5 py-3 bg-white border-2 border-indigo-100 text-indigo-600 rounded-xl hover:bg-indigo-50 hover:border-indigo-200 transition-all font-bold shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z">
+                    </path>
+                </svg>
+                초대 링크 복사
+            </button>
+        </header>
+
+        <!-- Usage Guide -->
+        <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-6 mb-10 shadow-sm relative overflow-hidden">
+            <div class="absolute top-0 right-0 p-4 opacity-10">
+                <svg class="w-32 h-32 text-indigo-600" fill="currentColor" viewBox="0 0 24 24">
+                    <path
+                        d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-bold text-indigo-800 mb-4 flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                사용 가이드
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-indigo-100 flex flex-col gap-2">
+                    <span class="text-xs font-bold text-indigo-500 uppercase tracking-wider">Step 1</span>
+                    <p class="text-slate-700 font-medium text-sm leading-relaxed">설정 페이지에서 <br><span
+                            class="text-indigo-600">학년별 학급 수</span>를 정해주세요.</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-indigo-100 flex flex-col gap-2">
+                    <span class="text-xs font-bold text-indigo-500 uppercase tracking-wider">Step 2</span>
+                    <p class="text-slate-700 font-medium text-sm leading-relaxed">설정 페이지에서 <br><span
+                            class="text-indigo-600">학년별 전담 과목</span>을 정해주세요.</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-indigo-100 flex flex-col gap-2">
+                    <span class="text-xs font-bold text-indigo-500 uppercase tracking-wider">Step 3</span>
+                    <p class="text-slate-700 font-medium text-sm leading-relaxed"><span class="text-indigo-600">전담
+                            시간표</span>를 먼저 <br>완성해주세요.</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-indigo-100 flex flex-col gap-2">
+                    <span class="text-xs font-bold text-indigo-500 uppercase tracking-wider">Step 4</span>
+                    <p class="text-slate-700 font-medium text-sm leading-relaxed">마지막으로 <br><span
+                            class="text-indigo-600">학급 시간표</span>를 완성해주세요.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex justify-center gap-2 mb-8 border-b border-slate-200">
+            <button
+                class="tab px-6 py-3 font-semibold text-slate-500 border-b-2 border-transparent hover:text-indigo-600 transition-colors active"
+                data-view="specialist">전담 시간표</button>
+            <button
+                class="tab px-6 py-3 font-semibold text-slate-500 border-b-2 border-transparent hover:text-indigo-600 transition-colors"
+                data-view="class">학급 시간표</button>
+            <button
+                class="tab px-6 py-3 font-semibold text-slate-500 border-b-2 border-transparent hover:text-indigo-600 transition-colors"
+                data-view="config">설정</button>
+        </nav>
+
+        <!-- Views -->
+        <main>
+            <!-- CONFIG VIEW -->
+            <section id="view-config" class="hidden grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                    <h2 class="text-xl font-bold flex items-center gap-2 mb-2">
+                        <svg class="w-6 h-6 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                        </svg>
+                        학급 설정
+                    </h2>
+                    <p class="mb-6 text-sm text-slate-500">학년별 학급 수를 설정하세요.</p>
+                    <div id="config-list" class="space-y-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                    <h2 class="text-xl font-bold flex items-center gap-2 mb-2">
+                        <svg class="w-6 h-6 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                        </svg>
+                        전담 과목
+                    </h2>
+                    <p class="mb-6 text-sm text-slate-500">학년별 전담 과목을 관리하세요 (예: 영어, 과학).</p>
+                    <div id="subject-config-list" class="space-y-4">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- SPECIALIST SCHEDULE VIEW -->
+            <section id="view-specialist" class="block">
+                <div id="assignment-controls" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+                    <div class="flex flex-wrap gap-6 items-center">
+                        <div class="flex-1 min-w-[200px]">
+                            <label for="sel-grade" class="block text-sm font-semibold text-slate-500 mb-2">학년</label>
+                            <select id="sel-grade"
+                                class="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-shadow shadow-sm"></select>
+                        </div>
+                        <div class="flex-1 min-w-[200px]">
+                            <label for="sel-subject" class="block text-sm font-semibold text-slate-500 mb-2">과목</label>
+                            <select id="sel-subject"
+                                class="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-shadow shadow-sm"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden"
+                    id="specialist-timetable-card">
+                    <div class="p-6 pb-2 border-b border-transparent flex justify-between items-center">
+                        <h2 id="specialist-schedule-title" class="text-2xl font-bold text-slate-800">시간표</h2>
+                        <button id="btn-download-specialist"
+                            class="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors shadow-sm text-sm font-medium">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                            다운로드
+                        </button>
+                    </div>
+
+                    <div id="specialist-summary"></div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr
+                                    class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold tracking-wider text-center">
+                                    <th class="p-4 w-20 border-r border-slate-200">교시</th>
+                                    <th class="p-4 border-r border-slate-200">월</th>
+                                    <th class="p-4 border-r border-slate-200">화</th>
+                                    <th class="p-4 border-r border-slate-200">수</th>
+                                    <th class="p-4 border-r border-slate-200">목</th>
+                                    <th class="p-4">금</th>
+                                </tr>
+                            </thead>
+                            <tbody id="assignment-grid" class="divide-y divide-slate-200 text-center">
+                                <!-- JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="mt-4 text-center text-sm text-slate-400">
+                    <p>셀을 클릭하여 반을 배정하세요. 이미 수업이 있는 반은 선택할 수 없습니다.</p>
+                </div>
+            </section>
+
+            <!-- CLASS SCHEDULE VIEW -->
+            <section id="view-class" class="hidden">
+                <div id="view-class-controls" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+                    <div class="flex flex-wrap gap-6 items-center">
+                        <div class="flex-1 min-w-[200px]">
+                            <label class="block text-sm font-semibold text-slate-500 mb-2">학년</label>
+                            <select id="sel-view-grade"
+                                class="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-shadow shadow-sm"></select>
+                        </div>
+                        <div class="flex-1 min-w-[200px]">
+                            <label class="block text-sm font-semibold text-slate-500 mb-2">반</label>
+                            <select id="sel-view-class"
+                                class="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-shadow shadow-sm"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden"
+                    id="class-timetable-card">
+                    <div class="p-6 pb-2 border-b border-transparent flex justify-between items-center">
+                        <h2 id="class-schedule-title" class="text-2xl font-bold text-slate-800">시간표</h2>
+                        <button id="btn-download-class"
+                            class="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors shadow-sm text-sm font-medium">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                            다운로드
+                        </button>
+                        <button id="btn-autofill-class"
+                            class="flex items-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors shadow-sm text-sm font-medium ml-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z">
+                                </path>
+                            </svg>
+                            자동 채우기
+                        </button>
+                    </div>
+
+                    <div id="class-summary"></div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr
+                                    class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold tracking-wider text-center">
+                                    <th class="p-4 w-20 border-r border-slate-200">교시</th>
+                                    <th class="p-4 border-r border-slate-200">월</th>
+                                    <th class="p-4 border-r border-slate-200">화</th>
+                                    <th class="p-4 border-r border-slate-200">수</th>
+                                    <th class="p-4 border-r border-slate-200">목</th>
+                                    <th class="p-4">금</th>
+                                </tr>
+                            </thead>
+                            <tbody id="class-timetable-grid" class="divide-y divide-slate-200 text-center">
+                                <!-- JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal -->
+    <div id="modal-overlay"
+        class="modal-overlay fixed inset-0 z-50 flex items-center justify-center opacity-0 invisible transition-all duration-200">
+        <div class="bg-white w-[90%] max-w-lg rounded-xl shadow-2xl p-8 transform scale-95 transition-all duration-200">
+            <div class="flex justify-between items-center mb-6">
+                <div class="text-xl font-bold text-slate-800" id="modal-title">선택</div>
+                <button id="modal-close"
+                    class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+            </div>
+            <div id="modal-content">
+                <!-- Grid of classes -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
